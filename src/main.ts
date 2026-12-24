@@ -5,6 +5,7 @@ import { valid } from 'semver'
 import { categorizeCommits, type CategorizedCommits, determineVersionBump } from './commits.js'
 import { reconcileDraftReleases, type ReleaseStore } from './drafts.js'
 import { createReleaseStore, getAnnotatedTag, getCommits, getGitRef, getTags, type GitHubContext } from './github.js'
+import { parseScopeTitles, type ScopeTitles } from './scopes.js'
 import { compileReleaseNotes } from './templates.js'
 import { sanitizeLogOutput } from './utils.js'
 import { checkInitialVersion, getLatestVersion, incrementVersion, resolveVersionBump } from './version.js'
@@ -23,6 +24,7 @@ interface BuildReleaseOptions {
   releaseName: string
   categorizedCommits: CategorizedCommits
   releaseNotesTemplate: string
+  scopeTitles: ScopeTitles
   tagPrefix: string
   dryRun: boolean
   targetCommitish: string
@@ -53,12 +55,10 @@ export const buildAndPublishRelease = async (
   releaseStore: ReleaseStore,
   options: BuildReleaseOptions
 ): Promise<ReleaseOutputs> => {
-  const { version, tagName, releaseName, categorizedCommits, releaseNotesTemplate, tagPrefix, dryRun } = options
+  const { version, tagName, releaseName, categorizedCommits, releaseNotesTemplate, scopeTitles, tagPrefix, dryRun } =
+    options
 
-  const releaseNotes = compileReleaseNotes(releaseNotesTemplate, {
-    version,
-    ...categorizedCommits
-  })
+  const releaseNotes = compileReleaseNotes(releaseNotesTemplate, { version, ...categorizedCommits }, scopeTitles)
 
   if (dryRun) {
     info(`Dry run - version: ${version}`)
@@ -95,6 +95,7 @@ export const run = async (): Promise<void> => {
   const tagPrefix = getInput('tag-prefix')
   const releaseBranchInput = getInput('release-branch')
   const releaseNotesTemplate = getInput('release-notes-template')
+  const scopeTitles = parseScopeTitles(getInput('scope-titles'))
   const dryRun = getBooleanInput('dry-run')
   const bumpMinorPreMajor = getBooleanInput('bump-minor-pre-major')
   const initialVersion = getInput('initial-version')
@@ -168,6 +169,7 @@ export const run = async (): Promise<void> => {
         releaseName: initialVersion,
         categorizedCommits,
         releaseNotesTemplate,
+        scopeTitles,
         tagPrefix,
         dryRun,
         targetCommitish: headRef.object.sha
@@ -235,6 +237,7 @@ export const run = async (): Promise<void> => {
       releaseName: newVersion,
       categorizedCommits,
       releaseNotesTemplate,
+      scopeTitles,
       tagPrefix,
       dryRun,
       targetCommitish: headData.object.sha

@@ -13067,7 +13067,7 @@ const { MockCallHistory, MockCallHistoryLog } = __nccwpck_require__(6198)
 const MockAgent = __nccwpck_require__(1630)
 const MockPool = __nccwpck_require__(973)
 const SnapshotAgent = __nccwpck_require__(9584)
-const mockErrors = __nccwpck_require__(2675)
+const mockErrors = __nccwpck_require__(5056)
 const RetryHandler = __nccwpck_require__(3359)
 const { getGlobalDispatcher, setGlobalDispatcher } = __nccwpck_require__(824)
 const DecoratorHandler = __nccwpck_require__(9092)
@@ -31223,7 +31223,7 @@ module.exports = MockClient
 
 /***/ }),
 
-/***/ 2675:
+/***/ 5056:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
@@ -31594,7 +31594,7 @@ module.exports = {
 
 
 
-const { MockNotMatchedError } = __nccwpck_require__(2675)
+const { MockNotMatchedError } = __nccwpck_require__(5056)
 const {
   kDispatches,
   kMockAgent,
@@ -60187,10 +60187,56 @@ const createReleaseStore = (context) => ({
     }
 });
 
+;// CONCATENATED MODULE: ./src/scopes.ts
+// Heading for the commits that name no Scope, or one without a Scope Title.
+const OTHER_TITLE = 'Other';
+const parseScopeTitles = (input) => {
+    const titles = new Map();
+    for (const line of input.split(/\r?\n/)) {
+        if (!line.trim())
+            continue;
+        // Only the first colon separates, so that a Scope Title can contain one.
+        const separator = line.indexOf(':');
+        const scope = line.slice(0, Math.max(separator, 0)).trim();
+        const title = line.slice(separator + 1).trim();
+        if (!scope || !title) {
+            throw new Error(`Invalid line in scope-titles: "${line.trim()}". Must be "scope: Title"`);
+        }
+        if (titles.has(scope)) {
+            throw new Error(`scope-titles lists the scope "${scope}" more than once`);
+        }
+        titles.set(scope, title);
+    }
+    return titles;
+};
+const getScopes = ({ scope }) => (scope ?? '')
+    .split(',')
+    .map(name => name.trim())
+    .filter(Boolean);
+// One section per Scope Title that has commits, then the rest under "Other".
+// A commit with several Scopes is listed in the section of each. Within a
+// section a Breaking Change is listed only as breaking.
+const groupByScopeTitle = ({ features, fixes, breaking }, scopeTitles) => {
+    const createSection = (title, isListed) => {
+        const select = (commits) => commits.filter(commit => isListed(getScopes(commit)));
+        return {
+            title,
+            features: select(features).filter(commit => !commit.breaking),
+            fixes: select(fixes).filter(commit => !commit.breaking),
+            breaking: select(breaking)
+        };
+    };
+    return [
+        ...Array.from(scopeTitles, ([scope, title]) => createSection(title, scopes => scopes.includes(scope))),
+        createSection(OTHER_TITLE, scopes => scopes.length === 0 || scopes.some(scope => !scopeTitles.has(scope)))
+    ].filter(section => section.features.length + section.fixes.length + section.breaking.length > 0);
+};
+
 // EXTERNAL MODULE: ./node_modules/.pnpm/handlebars@4.7.10/node_modules/handlebars/lib/index.js
 var handlebars_lib = __nccwpck_require__(7979);
 var handlebars_lib_default = /*#__PURE__*/__nccwpck_require__.n(handlebars_lib);
 ;// CONCATENATED MODULE: ./src/templates.ts
+
 
 
 // Register Handlebars helper to group commits by scope
@@ -60252,7 +60298,7 @@ const DEFAULT_TEMPLATE = `{{#if features}}
 {{/each}}
 {{/if}}
 `;
-const compileReleaseNotes = (template, data) => {
+const compileReleaseNotes = (template, data, scopeTitles = new Map()) => {
     core_debug(`Compiling release notes for version ${data.version}`);
     core_debug(`Template statistics:
     - Features: ${String(data.features.length)}
@@ -60265,7 +60311,7 @@ const compileReleaseNotes = (template, data) => {
         return releaseNotes;
     }
     try {
-        const releaseNotes = handlebars_lib_default().compile(template)(data);
+        const releaseNotes = handlebars_lib_default().compile(template)({ ...data, scopes: groupByScopeTitle(data, scopeTitles) });
         info('Release notes compiled successfully');
         return releaseNotes;
     }
@@ -60344,6 +60390,7 @@ const getLatestVersion = (tags, tagPrefix) => {
 
 
 
+
 const BRANCH_REF_PREFIX = 'refs/heads/';
 const normalizeBranchRef = (branchRef) => branchRef.startsWith(BRANCH_REF_PREFIX) ? branchRef.slice(BRANCH_REF_PREFIX.length) : branchRef;
 const processCommits = async (githubContext, head, sinceTag) => {
@@ -60361,11 +60408,8 @@ const processCommits = async (githubContext, head, sinceTag) => {
 // Returns the outputs the caller should publish — shared by the
 // initial-release and Version Bump paths in run().
 const buildAndPublishRelease = async (releaseStore, options) => {
-    const { version, tagName, releaseName, categorizedCommits, releaseNotesTemplate, tagPrefix, dryRun } = options;
-    const releaseNotes = compileReleaseNotes(releaseNotesTemplate, {
-        version,
-        ...categorizedCommits
-    });
+    const { version, tagName, releaseName, categorizedCommits, releaseNotesTemplate, scopeTitles, tagPrefix, dryRun } = options;
+    const releaseNotes = compileReleaseNotes(releaseNotesTemplate, { version, ...categorizedCommits }, scopeTitles);
     if (dryRun) {
         info(`Dry run - version: ${version}`);
         info('Release notes:');
@@ -60397,6 +60441,7 @@ const run = async () => {
     const tagPrefix = getInput('tag-prefix');
     const releaseBranchInput = getInput('release-branch');
     const releaseNotesTemplate = getInput('release-notes-template');
+    const scopeTitles = parseScopeTitles(getInput('scope-titles'));
     const dryRun = getBooleanInput('dry-run');
     const bumpMinorPreMajor = getBooleanInput('bump-minor-pre-major');
     const initialVersion = getInput('initial-version');
@@ -60451,6 +60496,7 @@ const run = async () => {
             releaseName: initialVersion,
             categorizedCommits,
             releaseNotesTemplate,
+            scopeTitles,
             tagPrefix,
             dryRun,
             targetCommitish: headRef.object.sha
@@ -60504,6 +60550,7 @@ const run = async () => {
         releaseName: newVersion,
         categorizedCommits,
         releaseNotesTemplate,
+        scopeTitles,
         tagPrefix,
         dryRun,
         targetCommitish: headData.object.sha

@@ -2,6 +2,7 @@ import { debug, error, info, warning } from '@actions/core'
 import Handlebars from 'handlebars'
 
 import { CategorizedCommits, Commit } from './commits.js'
+import { groupByScopeTitle, type ScopeTitles } from './scopes.js'
 
 export interface ReleaseNotesData extends CategorizedCommits {
   version: string
@@ -74,7 +75,11 @@ const DEFAULT_TEMPLATE = `{{#if features}}
 {{/if}}
 `
 
-export const compileReleaseNotes = (template: string, data: ReleaseNotesData): string => {
+export const compileReleaseNotes = (
+  template: string,
+  data: ReleaseNotesData,
+  scopeTitles: ScopeTitles = new Map()
+): string => {
   debug(`Compiling release notes for version ${data.version}`)
   debug(`Template statistics:
     - Features: ${String(data.features.length)}
@@ -90,7 +95,7 @@ export const compileReleaseNotes = (template: string, data: ReleaseNotesData): s
   }
 
   try {
-    const releaseNotes = Handlebars.compile(template)(data)
+    const releaseNotes = Handlebars.compile(template)({ ...data, scopes: groupByScopeTitle(data, scopeTitles) })
     info('Release notes compiled successfully')
     return releaseNotes
   } catch (err) {

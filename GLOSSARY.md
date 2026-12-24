@@ -32,6 +32,14 @@ _Avoid_: version pin, action version
 A commit that declares it breaks compatibility, by a `!` after its type or a `BREAKING CHANGE:` footer. It is always listed as breaking in the release notes, but does not always cause a major Version Bump.
 _Avoid_: major change
 
+**Scope**:
+The part of a project a commit says it changes, in parentheses after its type, e.g. `api` in `feat(api): …`. A commit can name several, separated by commas, or none.
+_Avoid_: component, module, area
+
+**Scope Title**:
+The heading a project chooses for a Scope in its release notes, e.g. "Public API" for `api`.
+_Avoid_: scope label, display name
+
 **Version Bump**:
 Which part of the version — major, minor or patch — the next Draft Release increments over the latest Version Tag. It follows from the commits since that tag and from whether the project is in Initial Development.
 _Avoid_: release type, increment

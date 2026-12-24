@@ -30,6 +30,7 @@ SAVR (Semantic Automatic Version Releaser) is a GitHub Action that keeps a live 
 - `drafts.ts`: Draft Release reconciliation: writes this run's draft and deletes Superseded Drafts, through the `ReleaseStore` seam (Octokit adapter in `github.ts`, in-memory adapter in `__tests__/support/`)
 - `github.ts`: every Octokit call
 - `templates.ts`: Handlebars release notes. The default template exists twice (`action.yml` and `DEFAULT_TEMPLATE`); `templates.test.ts` fails if they drift
+- `scopes.ts`: Scope Titles (`scope-titles`) and the `scopes` sections that custom templates loop over
 - `utils.ts`: `sanitizeLogOutput()`, which escapes `::` so logged input cannot inject workflow commands
 
 ### Release behaviour
