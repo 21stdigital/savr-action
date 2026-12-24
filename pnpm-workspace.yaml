@@ -40,6 +40,11 @@ packageExtensions:
 # Regressions are caught by the `pnpm audit` gate in test.yml (#291), so stale
 # defensive floors buy nothing that the gate does not already cover.
 #
+# A pin that crosses a major also needs evidence that the packages consuming the
+# overridden dependency still work: smoke-test the consumer's call path and record
+# the result in the PR (as #348 did). No gate covers this: the breakage described
+# at the glob pin below passed both `pnpm check` and `pnpm audit` (#354).
+#
 # Verified by stripping every pin, reinstalling and auditing: only the two below
 # change anything. The other sixteen were dead.
 overrides:
