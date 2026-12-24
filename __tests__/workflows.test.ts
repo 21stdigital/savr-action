@@ -58,7 +58,8 @@ describe('workflows', () => {
 
 // On main the PR title becomes the commit, and its type decides the next
 // version (#355). These tests run the step's own script in bash; only `gh` is
-// replaced, by a stub that applies the script's --jq filter to a file list.
+// replaced, by a stub that applies the script's --jq filter to a file list with
+// the `jq` on your PATH.
 describe('validate-pr.yml title check for shipped files', () => {
   const stepName = 'Check that a feat or fix title changes shipped files'
   let dir: string
