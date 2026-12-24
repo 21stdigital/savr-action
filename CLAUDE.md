@@ -23,8 +23,9 @@ SAVR (Semantic Automatic Version Releaser) is a GitHub Action that keeps a live 
 
 ## Architecture
 
-`src/main.ts` orchestrates one run: read inputs → fetch tags and commits → pick the bump → render notes → create or update the draft. Each step lives in one module:
+`src/main.ts` orchestrates one run: read inputs → fetch tags and commits → plan the release → create or update the draft. Each step lives in one module:
 
+- `plan.ts`: the Release Plan: picks the version and renders the notes from inputs and repository state; no effects apart from logging
 - `commits.ts`: Conventional Commit parsing and the bump each category implies
 - `version.ts`: semver tags, incrementing, `bump-minor-pre-major`
 - `drafts.ts`: Draft Release reconciliation: writes this run's draft and deletes Superseded Drafts, through the `ReleaseStore` seam (Octokit adapter in `github.ts`, in-memory adapter in `__tests__/support/`)

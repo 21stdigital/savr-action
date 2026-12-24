@@ -5,11 +5,11 @@ SAVR (Semantic Automatic Version Releaser) keeps a draft GitHub Release up to da
 ## Language
 
 **Version Tag**:
-A git tag naming one immutable point in the version history, e.g. `v2.1.0`. It consists of a Tag Prefix and a version, and it never moves.
+A git tag naming one immutable point in the version history, e.g. `v2.1.0`. It consists of a Tag Prefix and a version, with an optional `v` between them (e.g. `api-v1.2.0` under `api-`) unless the Tag Prefix itself ends in `v`. It never moves.
 _Avoid_: release tag, semver tag
 
 **Tag Prefix**:
-The fixed text before the version in a Version Tag, e.g. `v` in `v2.1.0` or `api-v` in `api-v0.2.0`. SAVR only reads and maintains Version Tags and Draft Releases with its own Tag Prefix. A Version Tag may carry a `v` between its Tag Prefix and its version, e.g. `api-v1.2.0` under `api-`, unless the Tag Prefix itself ends in `v`.
+The fixed text before the version in a Version Tag, e.g. `v` in `v2.1.0` or `api-v` in `api-v0.2.0`. SAVR only reads and maintains Version Tags and Draft Releases with its own Tag Prefix.
 _Avoid_: version prefix, tag namespace
 
 **Alias Tag**:
@@ -19,6 +19,10 @@ _Avoid_: floating tag, moving tag, major tag, rolling tag
 **Draft Release**:
 An unpublished GitHub Release that SAVR maintains for the next version. It has no Version Tag yet — GitHub creates that when a human publishes it.
 _Avoid_: pending release, pre-release (a pre-release is a published release, which a Draft Release is not)
+
+**Release Plan**:
+What SAVR decides in one run about the next release: its version and the Draft Release to write, or that there is nothing to release.
+_Avoid_: release decision, release proposal
 
 **Superseded Draft**:
 A Draft Release that no longer describes the next release: SAVR now drafts a different version, a human tagged its version or a later one instead of publishing it, or there is nothing left to release. SAVR removes it.
