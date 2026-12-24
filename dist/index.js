@@ -13064,7 +13064,7 @@ const api = __nccwpck_require__(3244)
 const buildConnector = __nccwpck_require__(7701)
 const MockClient = __nccwpck_require__(6416)
 const { MockCallHistory, MockCallHistoryLog } = __nccwpck_require__(6198)
-const MockAgent = __nccwpck_require__(1630)
+const MockAgent = __nccwpck_require__(9249)
 const MockPool = __nccwpck_require__(973)
 const SnapshotAgent = __nccwpck_require__(9584)
 const mockErrors = __nccwpck_require__(5056)
@@ -30654,7 +30654,7 @@ function enumToMap(obj, filter = [], exceptions = []) {
 
 /***/ }),
 
-/***/ 1630:
+/***/ 9249:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
 
@@ -32138,7 +32138,7 @@ module.exports = class PendingInterceptorsFormatter {
 
 
 const Agent = __nccwpck_require__(1044)
-const MockAgent = __nccwpck_require__(1630)
+const MockAgent = __nccwpck_require__(9249)
 const { SnapshotRecorder } = __nccwpck_require__(8159)
 const WrapHandler = __nccwpck_require__(7307)
 const { InvalidArgumentError, UndiciError } = __nccwpck_require__(8112)
@@ -59803,99 +59803,6 @@ function getOctokit(token, options, ...additionalPlugins) {
 //# sourceMappingURL=github.js.map
 // EXTERNAL MODULE: ./node_modules/.pnpm/semver@7.8.6/node_modules/semver/index.js
 var semver = __nccwpck_require__(2320);
-;// CONCATENATED MODULE: ./src/utils.ts
-/**
- * Escapes `::` sequences to prevent GitHub Actions workflow command injection.
- * Inserts a zero-width space between colons so commands are not interpreted.
- */
-const sanitizeLogOutput = (input) => {
-    // Insert a zero-width space between the two colons to break the command pattern
-    // This preserves readability while preventing command interpretation
-    return input.replace(/::/g, ':\u200B:');
-};
-
-;// CONCATENATED MODULE: ./src/commits.ts
-
-
-const COMMIT_TYPES = [
-    'feat',
-    'fix',
-    'chore',
-    'docs',
-    'refactor',
-    'perf',
-    'test',
-    'ci',
-    'style',
-    'revert',
-    'build'
-];
-const COMMIT_REGEX = new RegExp(`^(${COMMIT_TYPES.join('|')})(?:\\(([^)]+)\\))?(!?):\\s*(.+)`);
-const parseCommit = (message) => {
-    // Sanitize commit message to prevent workflow command injection in debug logs
-    core_debug(`Parsing commit message: ${sanitizeLogOutput(message)}`);
-    // Keep first line for conventional commit parsing and retain the rest as body.
-    const [firstLine, ...remainingLines] = message.split(/\r?\n/);
-    const body = remainingLines.join('\n').trim();
-    const match = COMMIT_REGEX.exec(firstLine);
-    if (!match) {
-        warning('Commit message does not match conventional format, defaulting to chore type');
-        return {
-            type: 'chore',
-            subject: firstLine,
-            message: firstLine,
-            body,
-            breaking: false
-        };
-    }
-    const [, type, scope, isBreaking, subject] = match;
-    const breaking = isBreaking === '!' || /BREAKING[ -]CHANGE:/.test(message);
-    core_debug(`Parsed commit - Type: ${type}, Scope: ${scope || 'none'}, Breaking: ${String(breaking)}`);
-    return {
-        type,
-        scope,
-        subject,
-        message: firstLine,
-        body,
-        breaking
-    };
-};
-const categorizeCommits = (commits) => {
-    core_debug(`Categorizing ${String(commits.length)} commits`);
-    const categorized = {
-        features: commits.filter(({ type }) => type === 'feat'),
-        fixes: commits.filter(({ type }) => type === 'fix'),
-        breaking: commits.filter(({ breaking }) => breaking)
-    };
-    info(`Categorization results:
-    - Features: ${String(categorized.features.length)}
-    - Fixes: ${String(categorized.fixes.length)}
-    - Breaking changes: ${String(categorized.breaking.length)}`);
-    return categorized;
-};
-const determineVersionBump = (categorizedCommits) => {
-    core_debug('Determining version bump based on categorized commits');
-    const versionBump = categorizedCommits.breaking.length > 0
-        ? 'major'
-        : categorizedCommits.features.length > 0
-            ? 'minor'
-            : categorizedCommits.fixes.length > 0
-                ? 'patch'
-                : undefined;
-    if (versionBump) {
-        const versionBumpMessage = versionBump === 'major'
-            ? 'Breaking changes detected - major version bump required'
-            : versionBump === 'minor'
-                ? 'New features detected - minor version bump required'
-                : 'Bug fixes detected - patch version bump required';
-        info(versionBumpMessage);
-    }
-    else {
-        core_debug('No version bump required');
-    }
-    return versionBump;
-};
-
 ;// CONCATENATED MODULE: ./src/version.ts
 
 
@@ -60004,6 +59911,99 @@ const reconcileDraftReleases = async (store, options) => {
         }
     }
     return { release, superseded };
+};
+
+;// CONCATENATED MODULE: ./src/utils.ts
+/**
+ * Escapes `::` sequences to prevent GitHub Actions workflow command injection.
+ * Inserts a zero-width space between colons so commands are not interpreted.
+ */
+const sanitizeLogOutput = (input) => {
+    // Insert a zero-width space between the two colons to break the command pattern
+    // This preserves readability while preventing command interpretation
+    return input.replace(/::/g, ':\u200B:');
+};
+
+;// CONCATENATED MODULE: ./src/commits.ts
+
+
+const COMMIT_TYPES = [
+    'feat',
+    'fix',
+    'chore',
+    'docs',
+    'refactor',
+    'perf',
+    'test',
+    'ci',
+    'style',
+    'revert',
+    'build'
+];
+const COMMIT_REGEX = new RegExp(`^(${COMMIT_TYPES.join('|')})(?:\\(([^)]+)\\))?(!?):\\s*(.+)`);
+const parseCommit = (message) => {
+    // Sanitize commit message to prevent workflow command injection in debug logs
+    core_debug(`Parsing commit message: ${sanitizeLogOutput(message)}`);
+    // Keep first line for conventional commit parsing and retain the rest as body.
+    const [firstLine, ...remainingLines] = message.split(/\r?\n/);
+    const body = remainingLines.join('\n').trim();
+    const match = COMMIT_REGEX.exec(firstLine);
+    if (!match) {
+        warning('Commit message does not match conventional format, defaulting to chore type');
+        return {
+            type: 'chore',
+            subject: firstLine,
+            message: firstLine,
+            body,
+            breaking: false
+        };
+    }
+    const [, type, scope, isBreaking, subject] = match;
+    const breaking = isBreaking === '!' || /BREAKING[ -]CHANGE:/.test(message);
+    core_debug(`Parsed commit - Type: ${type}, Scope: ${scope || 'none'}, Breaking: ${String(breaking)}`);
+    return {
+        type,
+        scope,
+        subject,
+        message: firstLine,
+        body,
+        breaking
+    };
+};
+const categorizeCommits = (commits) => {
+    core_debug(`Categorizing ${String(commits.length)} commits`);
+    const categorized = {
+        features: commits.filter(({ type }) => type === 'feat'),
+        fixes: commits.filter(({ type }) => type === 'fix'),
+        breaking: commits.filter(({ breaking }) => breaking)
+    };
+    info(`Categorization results:
+    - Features: ${String(categorized.features.length)}
+    - Fixes: ${String(categorized.fixes.length)}
+    - Breaking changes: ${String(categorized.breaking.length)}`);
+    return categorized;
+};
+const determineVersionBump = (categorizedCommits) => {
+    core_debug('Determining version bump based on categorized commits');
+    const versionBump = categorizedCommits.breaking.length > 0
+        ? 'major'
+        : categorizedCommits.features.length > 0
+            ? 'minor'
+            : categorizedCommits.fixes.length > 0
+                ? 'patch'
+                : undefined;
+    if (versionBump) {
+        const versionBumpMessage = versionBump === 'major'
+            ? 'Breaking changes detected - major version bump required'
+            : versionBump === 'minor'
+                ? 'New features detected - minor version bump required'
+                : 'Bug fixes detected - patch version bump required';
+        info(versionBumpMessage);
+    }
+    else {
+        core_debug('No version bump required');
+    }
+    return versionBump;
 };
 
 ;// CONCATENATED MODULE: ./src/github.ts
@@ -60244,6 +60244,9 @@ const createReleaseStore = (context) => ({
     }
 });
 
+// EXTERNAL MODULE: ./node_modules/.pnpm/handlebars@4.7.10/node_modules/handlebars/lib/index.js
+var handlebars_lib = __nccwpck_require__(7979);
+var handlebars_lib_default = /*#__PURE__*/__nccwpck_require__.n(handlebars_lib);
 ;// CONCATENATED MODULE: ./src/scopes.ts
 // Heading for the commits that name no Scope, or one without a Scope Title.
 const OTHER_TITLE = 'Other';
@@ -60289,9 +60292,6 @@ const groupByScopeTitle = ({ features, fixes, breaking }, scopeTitles) => {
     ].filter(section => section.features.length + section.fixes.length + section.breaking.length > 0);
 };
 
-// EXTERNAL MODULE: ./node_modules/.pnpm/handlebars@4.7.10/node_modules/handlebars/lib/index.js
-var handlebars_lib = __nccwpck_require__(7979);
-var handlebars_lib_default = /*#__PURE__*/__nccwpck_require__.n(handlebars_lib);
 ;// CONCATENATED MODULE: ./src/templates.ts
 
 
@@ -60386,8 +60386,34 @@ const compileReleaseNotes = (template, data, scopeTitles = new Map()) => {
     }
 };
 
-;// CONCATENATED MODULE: ./src/main.ts
+;// CONCATENATED MODULE: ./src/plan.ts
 
+
+
+
+// Decides what the next release is. Reads and writes nothing: run() supplies the
+// repository state and hands the plan to Draft Release reconciliation.
+const planRelease = ({ headSha, latestTag, commits }, { tagPrefix, initialVersion, bumpMinorPreMajor, releaseNotesTemplate, scopeTitles }) => {
+    const categorizedCommits = categorizeCommits(commits);
+    const planDraft = (version) => {
+        const tagName = formatVersionTag(version, tagPrefix);
+        const notes = compileReleaseNotes(releaseNotesTemplate, { version, ...categorizedCommits }, scopeTitles);
+        return { version, tagName, draft: { tagName, name: version, notes, targetCommitish: headSha } };
+    };
+    if (!latestTag) {
+        info(`No existing tags found. Starting from version ${initialVersion}`);
+        checkInitialVersion(initialVersion, { bumpMinorPreMajor });
+        return planDraft(initialVersion);
+    }
+    const versionBump = determineVersionBump(categorizedCommits);
+    if (!versionBump) {
+        info('No version bump needed - skipping release creation');
+        return { version: latestTag.version, tagName: latestTag.name };
+    }
+    return planDraft(incrementVersion(latestTag.version, resolveVersionBump(versionBump, latestTag.version, { bumpMinorPreMajor })));
+};
+
+;// CONCATENATED MODULE: ./src/main.ts
 
 
 
@@ -60399,48 +60425,40 @@ const compileReleaseNotes = (template, data, scopeTitles = new Map()) => {
 
 const BRANCH_REF_PREFIX = 'refs/heads/';
 const normalizeBranchRef = (branchRef) => branchRef.startsWith(BRANCH_REF_PREFIX) ? branchRef.slice(BRANCH_REF_PREFIX.length) : branchRef;
-const processCommits = async (githubContext, head, sinceTag) => {
+const readCommits = async (githubContext, head, sinceTag) => {
     const commits = await getCommits(githubContext, head, sinceTag);
     info('Retrieved commits:');
     commits.forEach(commit => {
         // Sanitize commit message to prevent workflow command injection
         info(`- ${sanitizeLogOutput(commit.message)} (type: ${commit.type})`);
     });
-    const categorizedCommits = categorizeCommits(commits);
-    return { commits, categorizedCommits };
+    return commits;
 };
-// Compiles release notes and hands the Draft Release to reconciliation, which
-// writes it (or only reports it in a dry run) and removes Superseded Drafts.
-// Returns the outputs the caller should publish — shared by the
-// initial-release and Version Bump paths in run().
-const buildAndPublishRelease = async (releaseStore, options) => {
-    const { version, tagName, releaseName, categorizedCommits, releaseNotesTemplate, scopeTitles, tagPrefix, dryRun } = options;
-    const releaseNotes = compileReleaseNotes(releaseNotesTemplate, { version, ...categorizedCommits }, scopeTitles);
-    if (dryRun) {
-        info(`Dry run - version: ${version}`);
-        info('Release notes:');
-        // Sanitize release notes to prevent workflow command injection
-        info(sanitizeLogOutput(releaseNotes));
+// The commit a Version Tag points at; annotated tags are dereferenced.
+const readTagCommitSha = async (githubContext, tagName) => {
+    const { object: tagRef } = await getGitRef(githubContext, `tags/${tagName}`);
+    if (tagRef.type !== 'tag') {
+        info(`Latest tag SHA: ${tagRef.sha}`);
+        return tagRef.sha;
     }
-    const { release } = await reconcileDraftReleases(releaseStore, {
-        tagPrefix,
-        draft: { tagName, name: releaseName, notes: releaseNotes, targetCommitish: options.targetCommitish },
-        dryRun
-    });
-    if (!release) {
-        return {
-            skipped: true,
-            version,
-            tag: tagName
-        };
+    const { object: target } = await getAnnotatedTag(githubContext, tagRef.sha);
+    if (target.type !== 'commit') {
+        throw new Error(`Latest tag ${tagName} does not reference a commit (found: ${target.type})`);
     }
-    return {
-        skipped: false,
-        releaseUrl: release.url,
-        releaseId: release.id.toString(),
-        version,
-        tag: release.tagName
-    };
+    info(`Latest tag ref SHA: ${tagRef.sha}`);
+    info(`Latest tag commit SHA: ${target.sha}`);
+    return target.sha;
+};
+const readRepositoryState = async (githubContext, tagPrefix, releaseBranch) => {
+    const latestTag = getLatestVersion(await getTags(githubContext), tagPrefix);
+    const latestTagCommitSha = latestTag && (await readTagCommitSha(githubContext, latestTag.name));
+    const headSha = (await getGitRef(githubContext, `heads/${releaseBranch}`)).object.sha;
+    info(`Head SHA: ${headSha}`);
+    if (headSha === latestTagCommitSha) {
+        info('HEAD and latest tag point to the same commit - no changes to release');
+        return { headSha, latestTag, commits: [] };
+    }
+    return { headSha, latestTag, commits: await readCommits(githubContext, headSha, latestTagCommitSha) };
 };
 const run = async () => {
     const token = getInput('github-token', { required: true });
@@ -60483,86 +60501,26 @@ const run = async () => {
     }
     setOutput('dry-run', dryRun.toString());
     const githubContext = { owner, repo, octokit };
-    const releaseStore = createReleaseStore(githubContext);
-    const setReleaseOutputs = (outputs) => {
-        setOutput('skipped', outputs.skipped.toString());
-        setOutput('release-url', outputs.releaseUrl ?? '');
-        setOutput('release-id', outputs.releaseId ?? '');
-        setOutput('version', outputs.version);
-        setOutput('tag', outputs.tag);
-    };
-    const tags = await getTags(githubContext);
-    const latestTag = getLatestVersion(tags, tagPrefix);
-    if (latestTag == null) {
-        info(`No existing tags found. Starting from version ${initialVersion}`);
-        checkInitialVersion(initialVersion, { bumpMinorPreMajor });
-        const headRef = await getGitRef(githubContext, `heads/${releaseBranch}`);
-        const { categorizedCommits } = await processCommits(githubContext, headRef.object.sha);
-        setReleaseOutputs(await buildAndPublishRelease(releaseStore, {
-            version: initialVersion,
-            tagName: formatVersionTag(initialVersion, tagPrefix),
-            releaseName: initialVersion,
-            categorizedCommits,
-            releaseNotesTemplate,
-            scopeTitles,
-            tagPrefix,
-            dryRun,
-            targetCommitish: headRef.object.sha
-        }));
-        return;
-    }
-    const tagData = await getGitRef(githubContext, `tags/${latestTag.name}`);
-    const headData = await getGitRef(githubContext, `heads/${releaseBranch}`);
-    let latestTagCommitSha = tagData.object.sha;
-    if (tagData.object.type === 'tag') {
-        const annotatedTagData = await getAnnotatedTag(githubContext, tagData.object.sha);
-        if (annotatedTagData.object.type !== 'commit') {
-            throw new Error(`Latest tag ${latestTag.name} does not reference a commit (found: ${annotatedTagData.object.type})`);
-        }
-        latestTagCommitSha = annotatedTagData.object.sha;
-        info(`Latest tag ref SHA: ${tagData.object.sha}`);
-        info(`Latest tag commit SHA: ${latestTagCommitSha}`);
-    }
-    else {
-        info(`Latest tag SHA: ${latestTagCommitSha}`);
-    }
-    info(`Head SHA: ${headData.object.sha}`);
-    // If HEAD and tag point to the same commit, there are no new commits to process
-    if (headData.object.sha === latestTagCommitSha) {
-        info('HEAD and latest tag point to the same commit - no changes to release');
-        await reconcileDraftReleases(releaseStore, { tagPrefix, dryRun });
-        setReleaseOutputs({
-            skipped: true,
-            version: latestTag.version,
-            tag: latestTag.name
-        });
-        return;
-    }
-    const { categorizedCommits } = await processCommits(githubContext, headData.object.sha, latestTagCommitSha);
-    let newVersion = latestTag.version;
-    const versionBump = determineVersionBump(categorizedCommits);
-    if (versionBump == null) {
-        info('No version bump needed - skipping release creation');
-        await reconcileDraftReleases(releaseStore, { tagPrefix, dryRun });
-        setReleaseOutputs({
-            skipped: true,
-            version: latestTag.version,
-            tag: latestTag.name
-        });
-        return;
-    }
-    newVersion = incrementVersion(newVersion, resolveVersionBump(versionBump, newVersion, { bumpMinorPreMajor }));
-    setReleaseOutputs(await buildAndPublishRelease(releaseStore, {
-        version: newVersion,
-        tagName: formatVersionTag(newVersion, tagPrefix),
-        releaseName: newVersion,
-        categorizedCommits,
-        releaseNotesTemplate,
-        scopeTitles,
+    const state = await readRepositoryState(githubContext, tagPrefix, releaseBranch);
+    const { version, tagName, draft } = planRelease(state, {
         tagPrefix,
-        dryRun,
-        targetCommitish: headData.object.sha
-    }));
+        initialVersion,
+        bumpMinorPreMajor,
+        releaseNotesTemplate,
+        scopeTitles
+    });
+    if (dryRun && draft) {
+        info(`Dry run - version: ${version}`);
+        info('Release notes:');
+        // Sanitize release notes to prevent workflow command injection
+        info(sanitizeLogOutput(draft.notes));
+    }
+    const { release } = await reconcileDraftReleases(createReleaseStore(githubContext), { tagPrefix, draft, dryRun });
+    setOutput('skipped', (!release).toString());
+    setOutput('release-url', release?.url ?? '');
+    setOutput('release-id', release?.id.toString() ?? '');
+    setOutput('version', version);
+    setOutput('tag', release?.tagName ?? tagName);
 };
 
 ;// CONCATENATED MODULE: ./src/index.ts

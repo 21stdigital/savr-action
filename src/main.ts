@@ -2,98 +2,64 @@ import { getBooleanInput, getInput, info, setOutput } from '@actions/core'
 import { context, getOctokit } from '@actions/github'
 import { valid } from 'semver'
 
-import { categorizeCommits, type CategorizedCommits, determineVersionBump } from './commits.js'
-import { reconcileDraftReleases, type ReleaseStore } from './drafts.js'
+import type { Commit } from './commits.js'
+import { reconcileDraftReleases } from './drafts.js'
 import { createReleaseStore, getAnnotatedTag, getCommits, getGitRef, getTags, type GitHubContext } from './github.js'
-import { parseScopeTitles, type ScopeTitles } from './scopes.js'
-import { compileReleaseNotes } from './templates.js'
+import { planRelease, type RepositoryState } from './plan.js'
+import { parseScopeTitles } from './scopes.js'
 import { sanitizeLogOutput } from './utils.js'
-import {
-  checkInitialVersion,
-  formatVersionTag,
-  getLatestVersion,
-  incrementVersion,
-  resolveVersionBump
-} from './version.js'
-
-interface ReleaseOutputs {
-  skipped: boolean
-  version: string
-  tag: string
-  releaseUrl?: string
-  releaseId?: string
-}
-
-interface BuildReleaseOptions {
-  version: string
-  tagName: string
-  releaseName: string
-  categorizedCommits: CategorizedCommits
-  releaseNotesTemplate: string
-  scopeTitles: ScopeTitles
-  tagPrefix: string
-  dryRun: boolean
-  targetCommitish: string
-}
+import { getLatestVersion } from './version.js'
 
 const BRANCH_REF_PREFIX = 'refs/heads/'
 
 const normalizeBranchRef = (branchRef: string): string =>
   branchRef.startsWith(BRANCH_REF_PREFIX) ? branchRef.slice(BRANCH_REF_PREFIX.length) : branchRef
 
-const processCommits = async (githubContext: GitHubContext, head: string, sinceTag?: string) => {
+const readCommits = async (githubContext: GitHubContext, head: string, sinceTag?: string): Promise<Commit[]> => {
   const commits = await getCommits(githubContext, head, sinceTag)
   info('Retrieved commits:')
   commits.forEach(commit => {
     // Sanitize commit message to prevent workflow command injection
     info(`- ${sanitizeLogOutput(commit.message)} (type: ${commit.type})`)
   })
-
-  const categorizedCommits = categorizeCommits(commits)
-  return { commits, categorizedCommits }
+  return commits
 }
 
-// Compiles release notes and hands the Draft Release to reconciliation, which
-// writes it (or only reports it in a dry run) and removes Superseded Drafts.
-// Returns the outputs the caller should publish — shared by the
-// initial-release and Version Bump paths in run().
-export const buildAndPublishRelease = async (
-  releaseStore: ReleaseStore,
-  options: BuildReleaseOptions
-): Promise<ReleaseOutputs> => {
-  const { version, tagName, releaseName, categorizedCommits, releaseNotesTemplate, scopeTitles, tagPrefix, dryRun } =
-    options
-
-  const releaseNotes = compileReleaseNotes(releaseNotesTemplate, { version, ...categorizedCommits }, scopeTitles)
-
-  if (dryRun) {
-    info(`Dry run - version: ${version}`)
-    info('Release notes:')
-    // Sanitize release notes to prevent workflow command injection
-    info(sanitizeLogOutput(releaseNotes))
+// The commit a Version Tag points at; annotated tags are dereferenced.
+const readTagCommitSha = async (githubContext: GitHubContext, tagName: string): Promise<string> => {
+  const { object: tagRef } = await getGitRef(githubContext, `tags/${tagName}`)
+  if (tagRef.type !== 'tag') {
+    info(`Latest tag SHA: ${tagRef.sha}`)
+    return tagRef.sha
   }
 
-  const { release } = await reconcileDraftReleases(releaseStore, {
-    tagPrefix,
-    draft: { tagName, name: releaseName, notes: releaseNotes, targetCommitish: options.targetCommitish },
-    dryRun
-  })
-
-  if (!release) {
-    return {
-      skipped: true,
-      version,
-      tag: tagName
-    }
+  const { object: target } = await getAnnotatedTag(githubContext, tagRef.sha)
+  if (target.type !== 'commit') {
+    throw new Error(`Latest tag ${tagName} does not reference a commit (found: ${target.type})`)
   }
 
-  return {
-    skipped: false,
-    releaseUrl: release.url,
-    releaseId: release.id.toString(),
-    version,
-    tag: release.tagName
+  info(`Latest tag ref SHA: ${tagRef.sha}`)
+  info(`Latest tag commit SHA: ${target.sha}`)
+  return target.sha
+}
+
+const readRepositoryState = async (
+  githubContext: GitHubContext,
+  tagPrefix: string,
+  releaseBranch: string
+): Promise<RepositoryState> => {
+  const latestTag = getLatestVersion(await getTags(githubContext), tagPrefix)
+  const latestTagCommitSha = latestTag && (await readTagCommitSha(githubContext, latestTag.name))
+
+  const headSha = (await getGitRef(githubContext, `heads/${releaseBranch}`)).object.sha
+  info(`Head SHA: ${headSha}`)
+
+  if (headSha === latestTagCommitSha) {
+    info('HEAD and latest tag point to the same commit - no changes to release')
+    return { headSha, latestTag, commits: [] }
   }
+
+  return { headSha, latestTag, commits: await readCommits(githubContext, headSha, latestTagCommitSha) }
 }
 
 export const run = async (): Promise<void> => {
@@ -151,104 +117,27 @@ export const run = async (): Promise<void> => {
   setOutput('dry-run', dryRun.toString())
 
   const githubContext = { owner, repo, octokit }
-  const releaseStore = createReleaseStore(githubContext)
-  const setReleaseOutputs = (outputs: ReleaseOutputs) => {
-    setOutput('skipped', outputs.skipped.toString())
-    setOutput('release-url', outputs.releaseUrl ?? '')
-    setOutput('release-id', outputs.releaseId ?? '')
-    setOutput('version', outputs.version)
-    setOutput('tag', outputs.tag)
+  const state = await readRepositoryState(githubContext, tagPrefix, releaseBranch)
+  const { version, tagName, draft } = planRelease(state, {
+    tagPrefix,
+    initialVersion,
+    bumpMinorPreMajor,
+    releaseNotesTemplate,
+    scopeTitles
+  })
+
+  if (dryRun && draft) {
+    info(`Dry run - version: ${version}`)
+    info('Release notes:')
+    // Sanitize release notes to prevent workflow command injection
+    info(sanitizeLogOutput(draft.notes))
   }
 
-  const tags = await getTags(githubContext)
-  const latestTag = getLatestVersion(tags, tagPrefix)
+  const { release } = await reconcileDraftReleases(createReleaseStore(githubContext), { tagPrefix, draft, dryRun })
 
-  if (latestTag == null) {
-    info(`No existing tags found. Starting from version ${initialVersion}`)
-    checkInitialVersion(initialVersion, { bumpMinorPreMajor })
-
-    const headRef = await getGitRef(githubContext, `heads/${releaseBranch}`)
-    const { categorizedCommits } = await processCommits(githubContext, headRef.object.sha)
-
-    setReleaseOutputs(
-      await buildAndPublishRelease(releaseStore, {
-        version: initialVersion,
-        tagName: formatVersionTag(initialVersion, tagPrefix),
-        releaseName: initialVersion,
-        categorizedCommits,
-        releaseNotesTemplate,
-        scopeTitles,
-        tagPrefix,
-        dryRun,
-        targetCommitish: headRef.object.sha
-      })
-    )
-    return
-  }
-
-  const tagData = await getGitRef(githubContext, `tags/${latestTag.name}`)
-  const headData = await getGitRef(githubContext, `heads/${releaseBranch}`)
-
-  let latestTagCommitSha = tagData.object.sha
-  if (tagData.object.type === 'tag') {
-    const annotatedTagData = await getAnnotatedTag(githubContext, tagData.object.sha)
-
-    if (annotatedTagData.object.type !== 'commit') {
-      throw new Error(
-        `Latest tag ${latestTag.name} does not reference a commit (found: ${annotatedTagData.object.type})`
-      )
-    }
-
-    latestTagCommitSha = annotatedTagData.object.sha
-    info(`Latest tag ref SHA: ${tagData.object.sha}`)
-    info(`Latest tag commit SHA: ${latestTagCommitSha}`)
-  } else {
-    info(`Latest tag SHA: ${latestTagCommitSha}`)
-  }
-
-  info(`Head SHA: ${headData.object.sha}`)
-
-  // If HEAD and tag point to the same commit, there are no new commits to process
-  if (headData.object.sha === latestTagCommitSha) {
-    info('HEAD and latest tag point to the same commit - no changes to release')
-    await reconcileDraftReleases(releaseStore, { tagPrefix, dryRun })
-    setReleaseOutputs({
-      skipped: true,
-      version: latestTag.version,
-      tag: latestTag.name
-    })
-    return
-  }
-
-  const { categorizedCommits } = await processCommits(githubContext, headData.object.sha, latestTagCommitSha)
-
-  let newVersion = latestTag.version
-  const versionBump = determineVersionBump(categorizedCommits)
-
-  if (versionBump == null) {
-    info('No version bump needed - skipping release creation')
-    await reconcileDraftReleases(releaseStore, { tagPrefix, dryRun })
-    setReleaseOutputs({
-      skipped: true,
-      version: latestTag.version,
-      tag: latestTag.name
-    })
-    return
-  }
-
-  newVersion = incrementVersion(newVersion, resolveVersionBump(versionBump, newVersion, { bumpMinorPreMajor }))
-
-  setReleaseOutputs(
-    await buildAndPublishRelease(releaseStore, {
-      version: newVersion,
-      tagName: formatVersionTag(newVersion, tagPrefix),
-      releaseName: newVersion,
-      categorizedCommits,
-      releaseNotesTemplate,
-      scopeTitles,
-      tagPrefix,
-      dryRun,
-      targetCommitish: headData.object.sha
-    })
-  )
+  setOutput('skipped', (!release).toString())
+  setOutput('release-url', release?.url ?? '')
+  setOutput('release-id', release?.id.toString() ?? '')
+  setOutput('version', version)
+  setOutput('tag', release?.tagName ?? tagName)
 }

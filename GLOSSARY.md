@@ -20,6 +20,10 @@ _Avoid_: floating tag, moving tag, major tag, rolling tag
 An unpublished GitHub Release that SAVR maintains for the next version. It has no Version Tag yet — GitHub creates that when a human publishes it.
 _Avoid_: pending release, pre-release (a pre-release is a published release, which a Draft Release is not)
 
+**Release Plan**:
+What SAVR decides in one run about the next release: its version and the Draft Release to write, or that there is nothing to release.
+_Avoid_: release decision, release proposal
+
 **Superseded Draft**:
 A Draft Release that no longer describes the next release: SAVR now drafts a different version, a human tagged its version or a later one instead of publishing it, or there is nothing left to release. SAVR removes it.
 _Avoid_: stale draft (reserved for a draft nobody has published for too long), obsolete draft

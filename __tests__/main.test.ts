@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { categorizeCommits, determineVersionBump } from '../src/commits.js'
 import { reconcileDraftReleases, type ReconcileOptions } from '../src/drafts.js'
 import { createReleaseStore, getAnnotatedTag, getCommits, getGitRef, getTags } from '../src/github.js'
-import { buildAndPublishRelease, run } from '../src/main.js'
+import { run } from '../src/main.js'
 import { compileReleaseNotes } from '../src/templates.js'
 import type * as VersionModule from '../src/version.js'
 import {
@@ -615,70 +615,5 @@ describe('main', () => {
 
     await expect(run()).rejects.toThrow('Invalid line in scope-titles: "api"')
     expect(getTags).not.toHaveBeenCalled()
-  })
-
-  describe('buildAndPublishRelease', () => {
-    const categorizedCommits = { features: [], fixes: [], breaking: [] }
-    const scopeTitles = new Map([['api', 'Public API']])
-
-    it('compiles notes and writes the Draft Release, returning its outputs', async () => {
-      ;(compileReleaseNotes as Mock).mockReturnValue('Release notes')
-      ;(reconcileDraftReleases as Mock).mockResolvedValue({
-        release: {
-          url: 'https://github.com/owner/repo/releases/tag/v2.0.0',
-          id: 42,
-          tagName: 'v2.0.0'
-        },
-        superseded: []
-      })
-
-      const outputs = await buildAndPublishRelease(releaseStore, {
-        version: '2.0.0',
-        tagName: 'v2.0.0',
-        releaseName: '2.0.0',
-        categorizedCommits,
-        releaseNotesTemplate: '',
-        scopeTitles,
-        tagPrefix: 'v',
-        dryRun: false,
-        targetCommitish: 'head-sha'
-      })
-
-      expect(compileReleaseNotes).toHaveBeenCalledWith('', { version: '2.0.0', ...categorizedCommits }, scopeTitles)
-      expect(reconcileDraftReleases).toHaveBeenCalledWith(...draftCall('v2.0.0', '2.0.0'))
-      expect(outputs).toEqual({
-        skipped: false,
-        releaseUrl: 'https://github.com/owner/repo/releases/tag/v2.0.0',
-        releaseId: '42',
-        version: '2.0.0',
-        tag: 'v2.0.0'
-      })
-    })
-
-    it('passes dry run on and returns skipped outputs in dry-run mode', async () => {
-      ;(compileReleaseNotes as Mock).mockReturnValue('Release notes')
-
-      const outputs = await buildAndPublishRelease(releaseStore, {
-        version: '2.0.0',
-        tagName: 'v2.0.0',
-        releaseName: '2.0.0',
-        categorizedCommits,
-        releaseNotesTemplate: '',
-        scopeTitles,
-        tagPrefix: 'v',
-        dryRun: true,
-        targetCommitish: 'head-sha'
-      })
-
-      expect(reconcileDraftReleases).toHaveBeenCalledWith(releaseStore, {
-        ...draftCall('v2.0.0', '2.0.0')[1],
-        dryRun: true
-      })
-      expect(outputs).toEqual({
-        skipped: true,
-        version: '2.0.0',
-        tag: 'v2.0.0'
-      })
-    })
   })
 })
