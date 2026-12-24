@@ -7,6 +7,14 @@ engineStrict: true
 # Save exact dependency versions (no ^ ranges) when adding packages.
 saveExact: true
 
+# Supply-chain policy: only install versions published at least 24 hours ago
+# (in minutes), so a compromised release has time to be caught and unpublished.
+# 1440 is also pnpm 11's default, but setting it explicitly turns on
+# minimumReleaseAgeStrict: `pnpm add` of a younger version then fails or prompts.
+# Under the bare default it succeeds and silently writes the version to
+# minimumReleaseAgeExclude, which __tests__/pnpm-workspace.test.ts rejects (#353).
+minimumReleaseAge: 1440
+
 # Dependencies permitted to run install/build scripts (pnpm blocks all others).
 # pnpm 11 replaced onlyBuiltDependencies with this map (package matcher -> true|false).
 allowBuilds:
