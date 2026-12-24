@@ -61,6 +61,10 @@ inputs:
 
       {{/each}}
       {{/if}}
+  scope-titles:
+    description: 'Headings for the commits of each scope, one "scope: Title" per line, in the order the release notes list them. A custom release-notes-template reads the result as scopes; the default template ignores it.'
+    required: false
+    default: ''
   initial-version:
     description: The initial version to start from
     required: false

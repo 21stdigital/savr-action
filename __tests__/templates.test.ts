@@ -505,6 +505,40 @@ describe('templates', () => {
       expect(notes).toContain('remove deprecated endpoints')
     })
 
+    it('should expose the commits by Scope Title to custom templates', () => {
+      const template = `{{#each scopes}}
+### {{{title}}}
+{{#each features}}
+- {{{subject}}}
+{{/each}}
+{{#each fixes}}
+- Fixed: {{{subject}}}
+{{/each}}
+{{/each}}`
+      const data = {
+        version: '1.0.0',
+        features: [
+          {
+            type: 'feat',
+            scope: 'api, web',
+            subject: 'add search',
+            message: 'feat(api, web): add search',
+            breaking: false
+          }
+        ],
+        fixes: [{ type: 'fix', scope: 'api', subject: 'retry', message: 'fix(api): retry', breaking: false }],
+        breaking: []
+      }
+      const scopeTitles = new Map([
+        ['web', 'Website'],
+        ['api', 'Public API']
+      ])
+
+      expect(compileReleaseNotes(template, data, scopeTitles)).toBe(
+        '### Website\n- add search\n### Public API\n- add search\n- Fixed: retry\n'
+      )
+    })
+
     it('should use default template when template is only whitespace', () => {
       const data = {
         version: '1.0.0',

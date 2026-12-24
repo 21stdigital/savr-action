@@ -141,6 +141,7 @@ If your threat model does not allow that, pin the commit SHA instead and let Dep
 | `release-branch`         | The branch to monitor for new commits                                                                                     | No       | `main`           |
 | `dry-run`                | Simulate the process without creating releases                                                                            | No       | `false`          |
 | `release-notes-template` | Template for release notes formatting                                                                                     | No       | Default template |
+| `scope-titles`           | Headings per scope for a custom template, one `scope: Title` per line. See [Grouping by scope](#grouping-by-scope)        | No       | -                |
 | `initial-version`        | The initial version to start from                                                                                         | No       | `1.0.0`          |
 | `bump-minor-pre-major`   | While the latest version is `0.x`, bump minor instead of major for breaking changes. See [Staying on 0.x](#staying-on-0x) | No       | `false`          |
 
@@ -254,12 +255,13 @@ release-notes-template: |
 
 You can provide your own Handlebars template via the `release-notes-template` input. The following data is available:
 
-| Variable   | Type       | Description                   |
-| ---------- | ---------- | ----------------------------- |
-| `version`  | `string`   | The new version string        |
-| `features` | `Commit[]` | Feature commits (`feat` type) |
-| `fixes`    | `Commit[]` | Fix commits (`fix` type)      |
-| `breaking` | `Commit[]` | Breaking change commits       |
+| Variable   | Type             | Description                                                            |
+| ---------- | ---------------- | ---------------------------------------------------------------------- |
+| `version`  | `string`         | The new version string                                                 |
+| `features` | `Commit[]`       | Feature commits (`feat` type)                                          |
+| `fixes`    | `Commit[]`       | Fix commits (`fix` type)                                               |
+| `breaking` | `Commit[]`       | Breaking change commits                                                |
+| `scopes`   | `ScopeSection[]` | The same commits by scope, see [Grouping by scope](#grouping-by-scope) |
 
 Each `Commit` object has:
 
@@ -272,6 +274,37 @@ Each `Commit` object has:
 | `breaking` | `boolean`             | Whether this is a breaking change           |
 
 The `groupByScope` helper groups an array of commits by their scope, returning objects with `{ scope, commits }`. Scopes without a value are grouped under "General".
+
+### Grouping by scope
+
+`groupByScope` groups the commits of one type, so a scope with a feature and a fix gets two headings. To list each scope once, with a heading and an order of your choice, set `scope-titles` and loop over `scopes` in your template:
+
+```yaml
+scope-titles: |
+  web: Website
+  api: Public API
+release-notes-template: |
+  {{#each scopes}}
+  ### {{{title}}}
+  {{#each breaking}}
+  - **Breaking:** {{{subject}}}
+  {{/each}}
+  {{#each features}}
+  - {{{subject}}}
+  {{/each}}
+  {{#each fixes}}
+  - Fixed: {{{subject}}}
+  {{/each}}
+
+  {{/each}}
+```
+
+Each entry of `scopes` has a `title` and its own `breaking`, `features` and `fixes`:
+
+- The entries follow the order of `scope-titles`. Scopes without commits are left out.
+- A commit with several scopes, such as `feat(web, api): ...`, is listed under each of them.
+- A breaking change is listed only in `breaking`, not in `features` or `fixes` as well.
+- Commits without a scope, or with one that `scope-titles` does not list, come last under "Other". Without `scope-titles`, that is every commit.
 
 ## Contributing
 

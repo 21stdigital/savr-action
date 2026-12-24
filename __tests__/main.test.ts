@@ -62,6 +62,7 @@ describe('main', () => {
     'tag-prefix': 'v',
     'release-branch': 'main',
     'release-notes-template': '',
+    'scope-titles': '',
     'initial-version': '0.1.0'
   } as const
 
@@ -576,8 +577,32 @@ describe('main', () => {
     })
   })
 
+  it('compiles the release notes with the Scope Titles from the input', async () => {
+    setupInitialReleaseFlow()
+    setInputs({ 'scope-titles': 'web: Website\napi: Public API' })
+
+    await run()
+
+    expect(compileReleaseNotes).toHaveBeenCalledWith(
+      '',
+      expect.objectContaining({ version: '0.1.0' }),
+      new Map([
+        ['web', 'Website'],
+        ['api', 'Public API']
+      ])
+    )
+  })
+
+  it('fails on an invalid scope-titles input before it reads anything', async () => {
+    setInputs({ 'scope-titles': 'api' })
+
+    await expect(run()).rejects.toThrow('Invalid line in scope-titles: "api"')
+    expect(getTags).not.toHaveBeenCalled()
+  })
+
   describe('buildAndPublishRelease', () => {
     const categorizedCommits = { features: [], fixes: [], breaking: [] }
+    const scopeTitles = new Map([['api', 'Public API']])
 
     it('compiles notes and writes the Draft Release, returning its outputs', async () => {
       ;(compileReleaseNotes as Mock).mockReturnValue('Release notes')
@@ -596,12 +621,13 @@ describe('main', () => {
         releaseName: '2.0.0',
         categorizedCommits,
         releaseNotesTemplate: '',
+        scopeTitles,
         tagPrefix: 'v',
         dryRun: false,
         targetCommitish: 'head-sha'
       })
 
-      expect(compileReleaseNotes).toHaveBeenCalledWith('', { version: '2.0.0', ...categorizedCommits })
+      expect(compileReleaseNotes).toHaveBeenCalledWith('', { version: '2.0.0', ...categorizedCommits }, scopeTitles)
       expect(reconcileDraftReleases).toHaveBeenCalledWith(...draftCall('v2.0.0', '2.0.0'))
       expect(outputs).toEqual({
         skipped: false,
@@ -621,6 +647,7 @@ describe('main', () => {
         releaseName: '2.0.0',
         categorizedCommits,
         releaseNotesTemplate: '',
+        scopeTitles,
         tagPrefix: 'v',
         dryRun: true,
         targetCommitish: 'head-sha'
