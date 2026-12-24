@@ -9,7 +9,13 @@ import { createReleaseStore, getAnnotatedTag, getCommits, getGitRef, getTags } f
 import { buildAndPublishRelease, run } from '../src/main.js'
 import { compileReleaseNotes } from '../src/templates.js'
 import type * as VersionModule from '../src/version.js'
-import { checkInitialVersion, getLatestVersion, incrementVersion, resolveVersionBump } from '../src/version.js'
+import {
+  checkInitialVersion,
+  formatVersionTag,
+  getLatestVersion,
+  incrementVersion,
+  resolveVersionBump
+} from '../src/version.js'
 
 const mockGithubContext = vi.hoisted(() => ({
   ref: 'refs/heads/main',
@@ -109,6 +115,7 @@ describe('main', () => {
     ;(getBooleanInput as Mock).mockReturnValue(false)
     ;(getOctokit as Mock).mockReturnValue(mockOctokit)
     ;(getLatestVersion as Mock).mockReturnValue(undefined)
+    ;(formatVersionTag as Mock).mockImplementation((version: string, tagPrefix: string) => `${tagPrefix}${version}`)
     ;(determineVersionBump as Mock).mockReturnValue(null)
     ;(createReleaseStore as Mock).mockReturnValue(releaseStore)
     ;(reconcileDraftReleases as Mock).mockResolvedValue({ superseded: [] })
@@ -152,6 +159,16 @@ describe('main', () => {
       expect(setOutput).toHaveBeenCalledWith('tag', 'v0.1.0')
       expect(setOutput).toHaveBeenCalledWith('skipped', 'false')
       expect(setOutput).toHaveBeenCalledWith('dry-run', 'false')
+    })
+
+    it('drops a leading v from initial-version so the Version Tag does not repeat it (#360)', async () => {
+      setupInitialReleaseFlow()
+      setInputs({ 'initial-version': 'v1.0.0' })
+
+      await run()
+
+      expect(reconcileDraftReleases).toHaveBeenCalledWith(...draftCall('v1.0.0', '1.0.0'))
+      expect(setOutput).toHaveBeenCalledWith('version', '1.0.0')
     })
 
     it('should skip when release-branch does not match triggering branch', async () => {

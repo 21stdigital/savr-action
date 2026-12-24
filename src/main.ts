@@ -8,7 +8,13 @@ import { createReleaseStore, getAnnotatedTag, getCommits, getGitRef, getTags, ty
 import { parseScopeTitles, type ScopeTitles } from './scopes.js'
 import { compileReleaseNotes } from './templates.js'
 import { sanitizeLogOutput } from './utils.js'
-import { checkInitialVersion, getLatestVersion, incrementVersion, resolveVersionBump } from './version.js'
+import {
+  checkInitialVersion,
+  formatVersionTag,
+  getLatestVersion,
+  incrementVersion,
+  resolveVersionBump
+} from './version.js'
 
 interface ReleaseOutputs {
   skipped: boolean
@@ -98,10 +104,12 @@ export const run = async (): Promise<void> => {
   const scopeTitles = parseScopeTitles(getInput('scope-titles'))
   const dryRun = getBooleanInput('dry-run')
   const bumpMinorPreMajor = getBooleanInput('bump-minor-pre-major')
-  const initialVersion = getInput('initial-version')
-  if (!valid(initialVersion)) {
-    throw new Error(`Invalid initial version: "${initialVersion}". Must be a valid semver string (e.g., 1.0.0)`)
+  const initialVersionInput = getInput('initial-version')
+  if (!valid(initialVersionInput)) {
+    throw new Error(`Invalid initial version: "${initialVersionInput}". Must be a valid semver string (e.g., 1.0.0)`)
   }
+  // semver accepts `v1.0.0`; kept as is, tag-prefix `v` would turn it into `vv1.0.0`.
+  const initialVersion = initialVersionInput.replace(/^v/, '')
 
   if (tagPrefix.length > 20) {
     throw new Error(`tag-prefix must be at most 20 characters (got ${String(tagPrefix.length)})`)
@@ -165,7 +173,7 @@ export const run = async (): Promise<void> => {
     setReleaseOutputs(
       await buildAndPublishRelease(releaseStore, {
         version: initialVersion,
-        tagName: `${tagPrefix}${initialVersion}`,
+        tagName: formatVersionTag(initialVersion, tagPrefix),
         releaseName: initialVersion,
         categorizedCommits,
         releaseNotesTemplate,
@@ -233,7 +241,7 @@ export const run = async (): Promise<void> => {
   setReleaseOutputs(
     await buildAndPublishRelease(releaseStore, {
       version: newVersion,
-      tagName: `${tagPrefix}${newVersion}`,
+      tagName: formatVersionTag(newVersion, tagPrefix),
       releaseName: newVersion,
       categorizedCommits,
       releaseNotesTemplate,

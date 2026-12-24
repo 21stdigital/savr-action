@@ -59896,14 +59896,71 @@ const determineVersionBump = (categorizedCommits) => {
     return versionBump;
 };
 
+;// CONCATENATED MODULE: ./src/version.ts
+
+
+const incrementVersion = (version, type) => {
+    core_debug(`Incrementing version ${version} by ${type}`);
+    const result = (0,semver.inc)(version, type);
+    if (result == null) {
+        throw new Error(`Failed to increment version "${version}" by "${type}"`);
+    }
+    info(`New version calculated: ${result}`);
+    return result;
+};
+// Initial Development: semver's 0.y.z phase, where the major version is 0.
+const isInitialDevelopment = (version) => (0,semver.major)(version) === 0;
+// With no Version Tags yet, the first Draft Release is initial-version. A non-0.x
+// start leaves Initial Development before it began, so bump-minor-pre-major can
+// never apply; warn instead of silently ignoring the input.
+const checkInitialVersion = (initialVersion, options) => {
+    if (options.bumpMinorPreMajor && !isInitialDevelopment(initialVersion)) {
+        warning(`bump-minor-pre-major has no effect: there are no version tags yet and initial-version "${initialVersion}" is not a 0.x version. Set initial-version to a 0.x version such as 0.1.0 to stay in Initial Development.`);
+    }
+};
+const resolveVersionBump = (bump, currentVersion, options) => {
+    if (bump !== 'major' || !options.bumpMinorPreMajor) {
+        return bump;
+    }
+    if (!isInitialDevelopment(currentVersion)) {
+        core_debug(`bump-minor-pre-major has no effect: ${currentVersion} is past Initial Development`);
+        return bump;
+    }
+    info(`Breaking changes in Initial Development (${currentVersion}) - minor version bump (bump-minor-pre-major)`);
+    return 'minor';
+};
+// The one place that decides which tag names are Version Tags of a Tag Prefix.
+// A `v` between prefix and version is allowed (`api-v1.2.0` under `api-`) and is
+// not part of the version, unless the prefix itself ends in `v`: `vv1.2.0` is not
+// a Version Tag of `v`.
+const parseVersionTag = (name, tagPrefix) => {
+    if (!name.startsWith(tagPrefix)) {
+        return undefined;
+    }
+    const rest = name.slice(tagPrefix.length);
+    const version = tagPrefix.endsWith('v') ? rest : rest.replace(/^v/, '');
+    // semver tolerates a leading `v` of its own, so valid() alone would let it back in.
+    return !version.startsWith('v') && (0,semver.valid)(version) != null ? { name, version } : undefined;
+};
+const formatVersionTag = (version, tagPrefix) => `${tagPrefix}${version}`;
+const getLatestVersion = (tags, tagPrefix) => {
+    core_debug(`Finding latest version from ${String(tags.length)} tags with prefix "${tagPrefix}"`);
+    const semverTags = tags
+        .map(({ name }) => parseVersionTag(name, tagPrefix))
+        .filter(tag => tag !== undefined)
+        .sort((a, b) => (0,semver.rcompare)(a.version, b.version));
+    if (semverTags.length > 0) {
+        info(`Latest version found: ${semverTags[0].version}`);
+        return semverTags[0];
+    }
+    warning('No valid version tags found');
+    return undefined;
+};
+
 ;// CONCATENATED MODULE: ./src/drafts.ts
 
 
 const errorMessage = (err) => (err instanceof Error ? err.message : String(err));
-// A draft belongs to this run's Tag Prefix when its tag name is that prefix
-// followed by a semver version. With an empty prefix, semver's tolerance of a
-// leading `v` lets `v1.2.0` match too, as getLatestVersion does.
-const hasTagPrefix = (tagName, tagPrefix) => tagName.startsWith(tagPrefix) && (0,semver.valid)(tagName.slice(tagPrefix.length)) != null;
 const reconcileDraftReleases = async (store, options) => {
     const { draft } = options;
     let drafts;
@@ -59919,7 +59976,7 @@ const reconcileDraftReleases = async (store, options) => {
         return { superseded: [] };
     }
     const current = draft ? drafts.find(({ tagName }) => tagName === draft.tagName) : undefined;
-    const superseded = drafts.filter(candidate => candidate !== current && candidate.savrManaged && hasTagPrefix(candidate.tagName, options.tagPrefix));
+    const superseded = drafts.filter(candidate => candidate !== current && candidate.savrManaged && parseVersionTag(candidate.tagName, options.tagPrefix));
     if (options.dryRun) {
         if (draft) {
             info(current
@@ -60329,57 +60386,6 @@ const compileReleaseNotes = (template, data, scopeTitles = new Map()) => {
     }
 };
 
-;// CONCATENATED MODULE: ./src/version.ts
-
-
-const incrementVersion = (version, type) => {
-    core_debug(`Incrementing version ${version} by ${type}`);
-    const result = (0,semver.inc)(version, type);
-    if (result == null) {
-        throw new Error(`Failed to increment version "${version}" by "${type}"`);
-    }
-    info(`New version calculated: ${result}`);
-    return result;
-};
-// Initial Development: semver's 0.y.z phase, where the major version is 0.
-const isInitialDevelopment = (version) => (0,semver.major)(version) === 0;
-// With no Version Tags yet, the first Draft Release is initial-version. A non-0.x
-// start leaves Initial Development before it began, so bump-minor-pre-major can
-// never apply; warn instead of silently ignoring the input.
-const checkInitialVersion = (initialVersion, options) => {
-    if (options.bumpMinorPreMajor && !isInitialDevelopment(initialVersion)) {
-        warning(`bump-minor-pre-major has no effect: there are no version tags yet and initial-version "${initialVersion}" is not a 0.x version. Set initial-version to a 0.x version such as 0.1.0 to stay in Initial Development.`);
-    }
-};
-const resolveVersionBump = (bump, currentVersion, options) => {
-    if (bump !== 'major' || !options.bumpMinorPreMajor) {
-        return bump;
-    }
-    if (!isInitialDevelopment(currentVersion)) {
-        core_debug(`bump-minor-pre-major has no effect: ${currentVersion} is past Initial Development`);
-        return bump;
-    }
-    info(`Breaking changes in Initial Development (${currentVersion}) - minor version bump (bump-minor-pre-major)`);
-    return 'minor';
-};
-const getLatestVersion = (tags, tagPrefix) => {
-    core_debug(`Finding latest version from ${String(tags.length)} tags with prefix "${tagPrefix}"`);
-    const semverTags = tags
-        .filter(tag => tag.name.startsWith(tagPrefix))
-        .map(tag => ({
-        name: tag.name,
-        version: tag.name.replace(tagPrefix, '')
-    }))
-        .filter(({ version }) => (0,semver.valid)(version))
-        .sort((a, b) => (0,semver.rcompare)(a.version, b.version));
-    if (semverTags.length > 0) {
-        info(`Latest version found: ${semverTags[0].version}`);
-        return semverTags[0];
-    }
-    warning('No valid version tags found');
-    return undefined;
-};
-
 ;// CONCATENATED MODULE: ./src/main.ts
 
 
@@ -60444,10 +60450,12 @@ const run = async () => {
     const scopeTitles = parseScopeTitles(getInput('scope-titles'));
     const dryRun = getBooleanInput('dry-run');
     const bumpMinorPreMajor = getBooleanInput('bump-minor-pre-major');
-    const initialVersion = getInput('initial-version');
-    if (!(0,semver.valid)(initialVersion)) {
-        throw new Error(`Invalid initial version: "${initialVersion}". Must be a valid semver string (e.g., 1.0.0)`);
+    const initialVersionInput = getInput('initial-version');
+    if (!(0,semver.valid)(initialVersionInput)) {
+        throw new Error(`Invalid initial version: "${initialVersionInput}". Must be a valid semver string (e.g., 1.0.0)`);
     }
+    // semver accepts `v1.0.0`; kept as is, tag-prefix `v` would turn it into `vv1.0.0`.
+    const initialVersion = initialVersionInput.replace(/^v/, '');
     if (tagPrefix.length > 20) {
         throw new Error(`tag-prefix must be at most 20 characters (got ${String(tagPrefix.length)})`);
     }
@@ -60492,7 +60500,7 @@ const run = async () => {
         const { categorizedCommits } = await processCommits(githubContext, headRef.object.sha);
         setReleaseOutputs(await buildAndPublishRelease(releaseStore, {
             version: initialVersion,
-            tagName: `${tagPrefix}${initialVersion}`,
+            tagName: formatVersionTag(initialVersion, tagPrefix),
             releaseName: initialVersion,
             categorizedCommits,
             releaseNotesTemplate,
@@ -60546,7 +60554,7 @@ const run = async () => {
     newVersion = incrementVersion(newVersion, resolveVersionBump(versionBump, newVersion, { bumpMinorPreMajor }));
     setReleaseOutputs(await buildAndPublishRelease(releaseStore, {
         version: newVersion,
-        tagName: `${tagPrefix}${newVersion}`,
+        tagName: formatVersionTag(newVersion, tagPrefix),
         releaseName: newVersion,
         categorizedCommits,
         releaseNotesTemplate,

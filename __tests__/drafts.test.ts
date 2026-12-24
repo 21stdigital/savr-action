@@ -98,7 +98,7 @@ describe('reconcileDraftReleases', () => {
   })
 
   it('treats v-prefixed Draft Releases as part of an empty Tag Prefix, like getLatestVersion does', async () => {
-    // semver accepts a leading `v`, so `tag-prefix: ''` covers `v0.5.0` as well as `0.5.0` (#345).
+    // `tag-prefix: ''` covers `v0.5.0` as well as `0.5.0` (#345).
     const releases = createInMemoryReleaseStore([
       { id: 3, tagName: 'api-v0.2.0', savrManaged: true },
       { id: 2, tagName: 'v1.0.1', savrManaged: true },
@@ -108,6 +108,17 @@ describe('reconcileDraftReleases', () => {
     await reconcileDraftReleases(releases.store, { tagPrefix: '', draft: draftFor('1.1.0'), dryRun: false })
 
     expect(releases.tagNames()).toEqual(['1.1.0', 'api-v0.2.0'])
+  })
+
+  it('keeps a Draft Release with a second v when the Tag Prefix already ends in v (#360)', async () => {
+    const releases = createInMemoryReleaseStore([
+      { id: 2, tagName: 'vv1.0.0', savrManaged: true },
+      { id: 1, tagName: 'v1.0.0', savrManaged: true }
+    ])
+
+    await reconcileDraftReleases(releases.store, { tagPrefix: 'v', draft: draftFor('v1.1.0'), dryRun: false })
+
+    expect(releases.tagNames()).toEqual(['v1.1.0', 'vv1.0.0'])
   })
 
   it('deletes every Draft Release in its Tag Prefix when there is nothing to release', async () => {
