@@ -7,7 +7,7 @@ import { parse } from 'yaml'
 import { SAVR_MARKER } from '../src/github.js'
 
 interface Workflow {
-  jobs: Record<string, { 'timeout-minutes'?: number | string; uses?: string }>
+  jobs: Record<string, { 'timeout-minutes'?: number | string | null; uses?: string }>
 }
 
 const workflowsDir = fileURLToPath(new URL('../.github/workflows/', import.meta.url))
@@ -37,7 +37,7 @@ describe('workflows', () => {
       // GitHub rejects timeout-minutes on a job that calls a reusable workflow;
       // the limit belongs in the called workflow.
       .filter(({ job }) => job.uses === undefined)
-      .filter(({ job }) => job['timeout-minutes'] === undefined)
+      .filter(({ job }) => job['timeout-minutes'] == null)
       .map(({ name }) => name)
 
     expect(jobsWithoutTimeout).toEqual([])
