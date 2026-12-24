@@ -44,6 +44,8 @@ SAVR (Semantic Automatic Version Releaser) is a GitHub Action that keeps a live 
 
 `.github/workflows/release-draft.yml` runs SAVR (`uses: ./`) on every push to `main`, so a change to the action is exercised on this repo's own draft release. Dependabot auto-merges use `GITHUB_TOKEN` and start no push runs, so the draft catches up at the next human merge; accepted in #333.
 
+Before editing or publishing the Draft Release, read `docs/agents/releasing.md`: a careless edit strips its tag, and publishing moves `v2` for every consumer.
+
 ## Bundled `dist/`
 
 `dist/` is committed because Actions run the bundle directly; consumers get whatever is on the tag.
