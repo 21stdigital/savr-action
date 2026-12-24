@@ -34,6 +34,7 @@ jobs:
   validate_pr_title:
     name: workflows / Validate Pull Request Title
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     env:
       HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.event.pull_request.head.sha }}
       PR_TITLE: ${{ github.event_name == 'workflow_dispatch' && inputs.pr_title || github.event.pull_request.title }}

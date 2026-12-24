@@ -24,6 +24,9 @@ jobs:
   commit-dist:
     name: Commit rebuilt dist/
     runs-on: ubuntu-latest
+    # Generous on purpose (runs take seconds): a timeout between the dist/ push and
+    # the re-dispatch would leave the new commit with no PR checks.
+    timeout-minutes: 15
     # Same-repo pull-request builds only -- never forks. The `event == 'pull_request'`
     # clause is also the loop-breaker: the checks this job re-dispatches run as
     # `workflow_dispatch`, so their completion does not re-trigger this workflow.
