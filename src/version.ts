@@ -54,16 +54,29 @@ export const resolveVersionBump = (
   return 'minor'
 }
 
+// The one place that decides which tag names are Version Tags of a Tag Prefix.
+// A `v` between prefix and version is allowed (`api-v1.2.0` under `api-`) and is
+// not part of the version, unless the prefix itself ends in `v`: `vv1.2.0` is not
+// a Version Tag of `v`.
+export const parseVersionTag = (name: string, tagPrefix: string): Tag | undefined => {
+  if (!name.startsWith(tagPrefix)) {
+    return undefined
+  }
+
+  const rest = name.slice(tagPrefix.length)
+  const version = tagPrefix.endsWith('v') ? rest : rest.replace(/^v/, '')
+  // semver tolerates a leading `v` of its own, so valid() alone would let it back in.
+  return !version.startsWith('v') && valid(version) != null ? { name, version } : undefined
+}
+
+export const formatVersionTag = (version: string, tagPrefix: string): string => `${tagPrefix}${version}`
+
 export const getLatestVersion = (tags: Tag[], tagPrefix: string): Tag | undefined => {
   debug(`Finding latest version from ${String(tags.length)} tags with prefix "${tagPrefix}"`)
 
   const semverTags = tags
-    .filter(tag => tag.name.startsWith(tagPrefix))
-    .map(tag => ({
-      name: tag.name,
-      version: tag.name.replace(tagPrefix, '')
-    }))
-    .filter(({ version }) => valid(version))
+    .map(({ name }) => parseVersionTag(name, tagPrefix))
+    .filter(tag => tag !== undefined)
     .sort((a, b) => rcompare(a.version, b.version))
 
   if (semverTags.length > 0) {

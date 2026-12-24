@@ -136,9 +136,20 @@ describe('version', () => {
       expect(getLatestVersion(tags, 'v')).toEqual({ name: 'v1.1.0', version: '1.1.0' })
     })
 
-    it('keeps the leading v in version for v-prefixed tags with an empty prefix (#345)', () => {
-      // semver accepts a leading `v`, so `tag-prefix: ''` covers `v1.0.0` as well as `1.0.0`.
-      expect(getLatestVersion([{ name: 'v1.0.0', version: '' }], '')).toEqual({ name: 'v1.0.0', version: 'v1.0.0' })
+    it.each([
+      { tagPrefix: '', name: 'v1.2.0' },
+      { tagPrefix: 'api-', name: 'api-v1.2.0' }
+    ])('reads Version Tag $name under Tag Prefix "$tagPrefix" as version 1.2.0', ({ tagPrefix, name }) => {
+      expect(getLatestVersion([{ name, version: '' }], tagPrefix)).toEqual({ name, version: '1.2.0' })
+    })
+
+    it('ignores a tag with a second v when the Tag Prefix already ends in v (#360)', () => {
+      const tags = [
+        { name: 'vv2.0.0', version: '' },
+        { name: 'v1.0.0', version: '' }
+      ]
+      expect(getLatestVersion(tags, 'v')).toEqual({ name: 'v1.0.0', version: '1.0.0' })
+      expect(getLatestVersion([{ name: 'api-vv2.0.0', version: '' }], 'api-v')).toBeUndefined()
     })
 
     it('should filter tags by prefix', () => {

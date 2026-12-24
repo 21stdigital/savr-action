@@ -1,5 +1,6 @@
 import { info, warning } from '@actions/core'
-import { valid } from 'semver'
+
+import { parseVersionTag } from './version.js'
 
 export interface StoredDraft {
   id: number
@@ -46,12 +47,6 @@ export interface ReconcileResult {
 
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
-// A draft belongs to this run's Tag Prefix when its tag name is that prefix
-// followed by a semver version. With an empty prefix, semver's tolerance of a
-// leading `v` lets `v1.2.0` match too, as getLatestVersion does.
-const hasTagPrefix = (tagName: string, tagPrefix: string): boolean =>
-  tagName.startsWith(tagPrefix) && valid(tagName.slice(tagPrefix.length)) != null
-
 export const reconcileDraftReleases = async (
   store: ReleaseStore,
   options: ReconcileOptions
@@ -71,7 +66,7 @@ export const reconcileDraftReleases = async (
   }
   const current = draft ? drafts.find(({ tagName }) => tagName === draft.tagName) : undefined
   const superseded = drafts.filter(
-    candidate => candidate !== current && candidate.savrManaged && hasTagPrefix(candidate.tagName, options.tagPrefix)
+    candidate => candidate !== current && candidate.savrManaged && parseVersionTag(candidate.tagName, options.tagPrefix)
   )
 
   if (options.dryRun) {
