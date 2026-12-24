@@ -10,8 +10,8 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: Pull request number for concurrency grouping
-        required: false
+        description: Pull request number, for its changed files and concurrency grouping
+        required: true
         type: string
       pr_title:
         description: Pull request title to validate
@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
   statuses: write
 
 concurrency:
@@ -60,6 +61,27 @@ jobs:
       - name: Validate Pull Request Title
         shell: bash
         run: printf '%s\n' "$PR_TITLE" | pnpm commitlint --verbose
+
+      # The squash merge turns this title into the commit on main, where feat and fix
+      # cause a Version Bump. Without a change to a shipped file, that Draft Release
+      # would hold nothing for consumers (#355).
+      - name: Check that a feat or fix title changes shipped files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: |
+          feat_or_fix='^(feat|fix)(\(.*\))?!?:'
+          if [[ ! "$PR_TITLE" =~ $feat_or_fix ]]; then
+            exit 0
+          fi
+          # A moved file has its old path in previous_filename: moving one out of src/ counts.
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --jq '.[] | .filename, .previous_filename // empty')
+          if grep -qE '^(src/|dist/|action\.yml$)' <<< "$files"; then
+            exit 0
+          fi
+          echo "::error title=Title type does not match the changes::This PR changes no shipped file (src/, dist/ or action.yml). Use build, chore, ci, docs or test instead."
+          exit 1
 
       # The final status loads from the checkout. If checkout itself failed, fetch
       # only .github/actions from this workflow's commit so the status still posts
