@@ -16,6 +16,9 @@ jobs:
   draft-release:
     name: Draft Release
     runs-on: ubuntu-latest
+    # Generous on purpose (runs take seconds): do not cut a slow run off halfway
+    # through replacing the Draft Release.
+    timeout-minutes: 15
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

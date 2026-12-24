@@ -32,6 +32,7 @@ jobs:
   check:
     name: Check for a stale draft release
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Open, update or close the tracking issue

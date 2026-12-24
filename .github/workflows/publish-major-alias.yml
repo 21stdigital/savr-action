@@ -17,6 +17,8 @@ jobs:
     name: Move major alias tag
     if: github.event.release.prerelease == false
     runs-on: ubuntu-latest
+    # Generous on purpose (runs take seconds): do not cut a slow run off mid-push.
+    timeout-minutes: 15
     steps:
       - name: Resolve major alias from release tag
         id: alias
