@@ -60391,8 +60391,8 @@ const compileReleaseNotes = (template, data, scopeTitles = new Map()) => {
 
 
 
-// Decides what the next release is. Reads and writes nothing: run() supplies the
-// repository state and hands the plan to Draft Release reconciliation.
+// Decides what the next release is. Apart from logging it has no effects: run()
+// supplies the repository state and hands the plan to Draft Release reconciliation.
 const planRelease = ({ headSha, latestTag, commits }, { tagPrefix, initialVersion, bumpMinorPreMajor, releaseNotesTemplate, scopeTitles }) => {
     const categorizedCommits = categorizeCommits(commits);
     const planDraft = (version) => {
@@ -60401,7 +60401,7 @@ const planRelease = ({ headSha, latestTag, commits }, { tagPrefix, initialVersio
         return { version, tagName, draft: { tagName, name: version, notes, targetCommitish: headSha } };
     };
     if (!latestTag) {
-        info(`No existing tags found. Starting from version ${initialVersion}`);
+        info(`No Version Tags found. Starting from version ${initialVersion}`);
         checkInitialVersion(initialVersion, { bumpMinorPreMajor });
         return planDraft(initialVersion);
     }
@@ -60434,28 +60434,28 @@ const readCommits = async (githubContext, head, sinceTag) => {
     });
     return commits;
 };
-// The commit a Version Tag points at; annotated tags are dereferenced.
-const readTagCommitSha = async (githubContext, tagName) => {
+// The commit the latest Version Tag points at; annotated tags are dereferenced.
+const readLatestTagCommitSha = async (githubContext, tagName) => {
     const { object: tagRef } = await getGitRef(githubContext, `tags/${tagName}`);
     if (tagRef.type !== 'tag') {
-        info(`Latest tag SHA: ${tagRef.sha}`);
+        info(`Latest Version Tag SHA: ${tagRef.sha}`);
         return tagRef.sha;
     }
     const { object: target } = await getAnnotatedTag(githubContext, tagRef.sha);
     if (target.type !== 'commit') {
-        throw new Error(`Latest tag ${tagName} does not reference a commit (found: ${target.type})`);
+        throw new Error(`Latest Version Tag ${tagName} does not reference a commit (found: ${target.type})`);
     }
-    info(`Latest tag ref SHA: ${tagRef.sha}`);
-    info(`Latest tag commit SHA: ${target.sha}`);
+    info(`Latest Version Tag ref SHA: ${tagRef.sha}`);
+    info(`Latest Version Tag commit SHA: ${target.sha}`);
     return target.sha;
 };
 const readRepositoryState = async (githubContext, tagPrefix, releaseBranch) => {
     const latestTag = getLatestVersion(await getTags(githubContext), tagPrefix);
-    const latestTagCommitSha = latestTag && (await readTagCommitSha(githubContext, latestTag.name));
+    const latestTagCommitSha = latestTag && (await readLatestTagCommitSha(githubContext, latestTag.name));
     const headSha = (await getGitRef(githubContext, `heads/${releaseBranch}`)).object.sha;
     info(`Head SHA: ${headSha}`);
     if (headSha === latestTagCommitSha) {
-        info('HEAD and latest tag point to the same commit - no changes to release');
+        info('HEAD and the latest Version Tag point to the same commit - no changes to release');
         return { headSha, latestTag, commits: [] };
     }
     return { headSha, latestTag, commits: await readCommits(githubContext, headSha, latestTagCommitSha) };
@@ -60473,6 +60473,7 @@ const run = async () => {
         throw new Error(`Invalid initial version: "${initialVersionInput}". Must be a valid semver string (e.g., 1.0.0)`);
     }
     // semver accepts `v1.0.0`; kept as is, tag-prefix `v` would turn it into `vv1.0.0`.
+    // Dropped for every prefix, as later versions never carry a `v` either.
     const initialVersion = initialVersionInput.replace(/^v/, '');
     if (tagPrefix.length > 20) {
         throw new Error(`tag-prefix must be at most 20 characters (got ${String(tagPrefix.length)})`);

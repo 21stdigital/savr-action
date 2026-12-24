@@ -22,6 +22,12 @@ describe('planRelease', () => {
     expect(plan).toEqual({ version: '1.2.0', tagName: 'v1.2.0' })
   })
 
+  it('plans no Draft Release when HEAD is the latest Version Tag', () => {
+    const plan = planRelease({ headSha: 'head-sha', latestTag, commits: [] }, options)
+
+    expect(plan).toEqual({ version: '1.2.0', tagName: 'v1.2.0' })
+  })
+
   it('plans a Draft Release for the next version at HEAD', () => {
     const plan = planRelease(
       { headSha: 'head-sha', latestTag, commits: [parseCommit('fix: repair b'), parseCommit('feat: add a')] },

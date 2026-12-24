@@ -30,8 +30,8 @@ export interface ReleasePlan {
   draft?: DraftContent
 }
 
-// Decides what the next release is. Reads and writes nothing: run() supplies the
-// repository state and hands the plan to Draft Release reconciliation.
+// Decides what the next release is. Apart from logging it has no effects: run()
+// supplies the repository state and hands the plan to Draft Release reconciliation.
 export const planRelease = (
   { headSha, latestTag, commits }: RepositoryState,
   { tagPrefix, initialVersion, bumpMinorPreMajor, releaseNotesTemplate, scopeTitles }: PlanOptions
@@ -45,7 +45,7 @@ export const planRelease = (
   }
 
   if (!latestTag) {
-    info(`No existing tags found. Starting from version ${initialVersion}`)
+    info(`No Version Tags found. Starting from version ${initialVersion}`)
     checkInitialVersion(initialVersion, { bumpMinorPreMajor })
     return planDraft(initialVersion)
   }

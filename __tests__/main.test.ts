@@ -161,15 +161,23 @@ describe('main', () => {
       expect(setOutput).toHaveBeenCalledWith('dry-run', 'false')
     })
 
-    it('drops a leading v from initial-version so the Version Tag does not repeat it (#360)', async () => {
-      setupInitialReleaseFlow()
-      setInputs({ 'initial-version': 'v1.0.0' })
+    it.each([
+      { tagPrefix: 'v', tagName: 'v1.0.0' },
+      { tagPrefix: '', tagName: '1.0.0' },
+      { tagPrefix: 'api-', tagName: 'api-1.0.0' }
+    ])(
+      'drops a leading v from initial-version under Tag Prefix "$tagPrefix" (#360)',
+      async ({ tagPrefix, tagName }) => {
+        setupInitialReleaseFlow()
+        setInputs({ 'initial-version': 'v1.0.0', 'tag-prefix': tagPrefix })
 
-      await run()
+        await run()
 
-      expect(reconcileDraftReleases).toHaveBeenCalledWith(...draftCall('v1.0.0', '1.0.0'))
-      expect(setOutput).toHaveBeenCalledWith('version', '1.0.0')
-    })
+        const [store, options] = draftCall(tagName, '1.0.0')
+        expect(reconcileDraftReleases).toHaveBeenCalledWith(store, { ...options, tagPrefix })
+        expect(setOutput).toHaveBeenCalledWith('version', '1.0.0')
+      }
+    )
 
     it('should skip when release-branch does not match triggering branch', async () => {
       mockGithubContext.ref = 'refs/heads/develop'

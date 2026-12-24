@@ -5,11 +5,11 @@ SAVR (Semantic Automatic Version Releaser) keeps a draft GitHub Release up to da
 ## Language
 
 **Version Tag**:
-A git tag naming one immutable point in the version history, e.g. `v2.1.0`. It consists of a Tag Prefix and a version, and it never moves.
+A git tag naming one immutable point in the version history, e.g. `v2.1.0`. It consists of a Tag Prefix and a version, with an optional `v` between them (e.g. `api-v1.2.0` under `api-`) unless the Tag Prefix itself ends in `v`. It never moves.
 _Avoid_: release tag, semver tag
 
 **Tag Prefix**:
-The fixed text before the version in a Version Tag, e.g. `v` in `v2.1.0` or `api-v` in `api-v0.2.0`. SAVR only reads and maintains Version Tags and Draft Releases with its own Tag Prefix. A Version Tag may carry a `v` between its Tag Prefix and its version, e.g. `api-v1.2.0` under `api-`, unless the Tag Prefix itself ends in `v`.
+The fixed text before the version in a Version Tag, e.g. `v` in `v2.1.0` or `api-v` in `api-v0.2.0`. SAVR only reads and maintains Version Tags and Draft Releases with its own Tag Prefix.
 _Avoid_: version prefix, tag namespace
 
 **Alias Tag**:
